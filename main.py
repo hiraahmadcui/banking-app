@@ -1,4 +1,5 @@
 from pymongo import MongoClient
+from pymongo import MongoClient
 from fastapi import FastAPI, HTTPException, status, Depends
 from routes import customer_router, manager_router
 from fastapi.responses import JSONResponse
@@ -25,7 +26,7 @@ app.include_router(manager_router.router, prefix="/manager")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
 
-client = MongoClient("mongodb://jenkins-mongodb:27017")
+client = MongoClient("mongodb://mongodb:27017")
 db = client.bank
 
 @app.get("/")
@@ -54,14 +55,14 @@ async def index(request: Request):
 
 @app.get("/blog_details{id}")
 async def get_blog_details(request:Request, id):  
-    flag = await db.blogs.find_one({"title": id})
+    flag = db.blogs.find_one({"title": id})
     return templates.TemplateResponse(request=request, name="blog_details.html", context={"blog": flag})
 
 @app.get("/blogs", response_class = HTMLResponse)
 async def display_blogs(request: Request):
 
-    async with db.blogs.find() as programs_cursor:
-        programs = await programs_cursor.to_list(length=None)
+    programs_cursor = db.blogs.find()
+    programs = list(programs_cursor)
 
     return templates.TemplateResponse(request=request, name="blog.html", context={"programs": programs})
 

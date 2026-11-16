@@ -1,4 +1,5 @@
 from pymongo import MongoClient
+from pymongo import MongoClient
 from fastapi import APIRouter, Depends
 from fastapi import FastAPI, HTTPException, status
 from routes import customer_router, manager_router
@@ -18,7 +19,7 @@ from datetime import datetime
 router = APIRouter()
 
 templates = Jinja2Templates(directory="templates")
-client = MongoClient("mongodb://jenkins-mongodb:27017")
+client = MongoClient("mongodb://mongodb:27017")
 db = client.bank
 
 SECRET_KEY = "rubab"
@@ -34,7 +35,7 @@ async def customer_login_form_submit(request: Request, email: str = Form(...), p
     if not email.strip() or not password.strip():
         return RedirectResponse(url="/customer/customer-signin", status_code=status.HTTP_303_SEE_OTHER)
     
-    data = await db.customer_data.find_one({"email": email})
+    data = db.customer_data.find_one({"email": email})
     
     if data and data.get("password") == password:
         
@@ -78,9 +79,9 @@ async def customer(request: Request):
     except:
         return RedirectResponse(url="/customer-signin", status_code=status.HTTP_303_SEE_OTHER)
 
-    customer_data = await db.customer_data.find_one({"email": em})
+    customer_data = db.customer_data.find_one({"email": em})
 
-    transaction_data = await db.transactions_data.find({"$or": [
+    transaction_data = db.transactions_data.find({"$or": [
         { "sender_account_number": account },
         { "receiver_account_number": account }
     ]}).to_list(length=None)
@@ -118,17 +119,17 @@ async def update_customer_data(
         update_data["address"] = address_from_update_customer
 
     if update_data:
-        await db.customer_data.update_one(
+        db.customer_data.update_one(
             {"account_number": account},
             {"$set": update_data}
         )
         
-    transaction_data = await db.transactions_data.find({"$or": [
+    transaction_data = db.transactions_data.find({"$or": [
             { "sender_account_number": account },
             { "receiver_account_number": account }
     ]}).to_list(length=None)
         
-    customer = await db.customer_data.find_one({"account_number": account})    
+    customer = db.customer_data.find_one({"account_number": account})    
     
     return templates.TemplateResponse(request=request, name="customer.html", context={"customer_data": customer, "transaction_data": transaction_data})
 
@@ -147,7 +148,7 @@ async def abc(
     year: int = Form(...),
 ):
     
-    dictionary = await db.customer_data.find().to_list(length = None)
+    dictionary = db.customer_data.find().to_list(length = None)
     
     numerical_parts = [
         int(customer['account_number'].replace('account', ''))
@@ -183,9 +184,9 @@ async def abc(
         "current_balance": "0",
     }
 
-    result = await db.customer_data.insert_one(customer)
+    result = db.customer_data.insert_one(customer)
 
-    customer_data = await db.customer_data.find_one({"account_number": new_account_number})
+    customer_data = db.customer_data.find_one({"account_number": new_account_number})
 
     response = templates.TemplateResponse(request=request, name="customer.html", context={"customer_data": customer_data})
 
@@ -210,19 +211,19 @@ async def funnc(request: Request, deposition_amount: str = Form(...), deposit_pa
     except:
         return RedirectResponse(url="/customer-signin", status_code=status.HTTP_303_SEE_OTHER)
 
-    customers = await db.customer_data.find_one({"account_number": acc})
+    customers = db.customer_data.find_one({"account_number": acc})
 
     if customers["password"] == deposit_password:
                 
         amount = int(deposition_amount)
         x = int(customers["current_balance"]) + amount
         
-        await db.customer_data.update_one(
+        db.customer_data.update_one(
             {"account_number": acc},
             {"$set": {"current_balance": str(x)}}
         )
         
-        transaction_data = await db.transactions_data.find({"$or": [
+        transaction_data = db.transactions_data.find({"$or": [
             { "sender_account_number": acc },
             { "receiver_account_number": acc }
         ]}).to_list(length=None)
@@ -251,7 +252,7 @@ async def funnc(request: Request, withdraw_amount: str = Form(...), withdraw_pas
     except:
         return RedirectResponse(url="/customer-signin", status_code=status.HTTP_303_SEE_OTHER)
 
-    customers = await db.customer_data.find_one({"account_number": acc})
+    customers = db.customer_data.find_one({"account_number": acc})
 
     flag = False
     
@@ -261,14 +262,14 @@ async def funnc(request: Request, withdraw_amount: str = Form(...), withdraw_pas
         x = int(customers["current_balance"]) - amount
         
         if x >= 0:
-            await db.customer_data.update_one(
+            db.customer_data.update_one(
                 {"account_number": acc},
                 {"$set": {"current_balance": str(x)}}
             )
         else:
             flag = True
         
-        transaction_data = await db.transactions_data.find({"$or": [
+        transaction_data = db.transactions_data.find({"$or": [
             { "sender_account_number": acc },
             { "receiver_account_number": acc }
         ]}).to_list(length = None)

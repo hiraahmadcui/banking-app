@@ -43,7 +43,10 @@ pipeline {
             emailext (
                 subject: "Tests PASSED: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
                 body: "The automated tests for your push have successfully passed. The app is deployed at http://${EC2_IP}:9090",
-                to: "${env.CHANGE_AUTHOR_EMAIL}, ${env.GIT_COMMITTER_EMAIL}",
+                to: emailextrecipients([
+                    [$class: 'CulpritsRecipientProvider'],
+                    [$class: 'RequesterRecipientProvider']
+                ]) + ", hiraahmadcui@gmail.com",
                 from: "hiraahmadcui@gmail.com"
             )
         }
@@ -51,7 +54,10 @@ pipeline {
             emailext (
                 subject: "Tests FAILED: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
                 body: "The automated tests for your push FAILED. Check Jenkins for details.",
-                to: "${env.CHANGE_AUTHOR_EMAIL}, ${env.GIT_COMMITTER_EMAIL}",
+                to: emailextrecipients([
+                    [$class: 'CulpritsRecipientProvider'],
+                    [$class: 'RequesterRecipientProvider']
+                ]) + ", hiraahmadcui@gmail.com",
                 from: "hiraahmadcui@gmail.com"
             )
         }

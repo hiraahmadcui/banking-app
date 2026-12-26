@@ -1,3 +1,4 @@
+import time
 from pymongo import MongoClient
 from pymongo import MongoClient
 from fastapi import FastAPI, HTTPException, status, Depends
@@ -31,6 +32,12 @@ db = client.bank
 
 @app.get("/")
 async def index(request: Request):
+    try:
+        with open("RESPONSE_DELAY") as _df:
+            time.sleep(float(_df.read().strip() or "0"))
+    except Exception:
+        pass
+
 
     # async with db.reviews.find().limit(4) as reviews_cursor:
     #     reviews = await reviews_cursor.to_list(length=None)  

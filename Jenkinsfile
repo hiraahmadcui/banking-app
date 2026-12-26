@@ -2,64 +2,38 @@ pipeline {
     agent any
 
     environment {
-        DOCKERHUB_CREDENTIALS = credentials('dockerhub-credentials')
-        EC2_IP = "16.179.253.208"
+        DOCKERHUB_USER = 'hiracui'
+        IMAGE_NAME     = "hiracui/web-app"
+        IMAGE_TAG      = "v${BUILD_NUMBER}"
+        KUBECONFIG     = "/var/jenkins_home/k3s.yaml"
     }
 
     stages {
-        stage('Checkout App') {
+        stage('Checkout') {
             steps {
-                git branch: 'main', url: 'https://github.com/hiraahmadcui/banking-app.git'
+                checkout scm
             }
         }
-        
-        stage('Checkout Tests') {
+
+        stage('Build & Push') {
             steps {
-                dir('selenium-tests') {
-                    git branch: 'main', url: 'https://github.com/hiraahmadcui/selenium-tests.git'
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-creds', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
+                    sh '''
+                        echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
+                        docker build -t ${IMAGE_NAME}:${IMAGE_TAG} .
+                        docker push ${IMAGE_NAME}:${IMAGE_TAG}
+                    '''
                 }
             }
         }
 
-        stage('Build and Deploy App') {
+        stage('Deploy to K3s') {
             steps {
-                sh 'echo $DOCKERHUB_CREDENTIALS_PSW | docker login -u $DOCKERHUB_CREDENTIALS_USR --password-stdin'
-                sh 'docker compose -f docker-compose-jenkins.yml down || true'
-                sh 'docker compose -f docker-compose-jenkins.yml up -d'
-                sleep 15 
+                sh '''
+                    kubectl --kubeconfig ${KUBECONFIG} set image deployment/web web=${IMAGE_NAME}:${IMAGE_TAG}
+                    kubectl --kubeconfig ${KUBECONFIG} rollout status deployment/web --timeout=120s
+                '''
             }
-        }
-
-        stage('Run Selenium Tests') {
-            steps {
-                sh 'docker build -t my-selenium-tests ./selenium-tests'
-                sh 'docker run --rm --network host -e APP_URL=http://$EC2_IP:9090 my-selenium-tests'
-            }
-        }
-    }
-
-    post {
-        success {
-            emailext (
-                subject: "Tests PASSED: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
-                body: "The automated tests for your push have successfully passed. The app is deployed at http://${EC2_IP}:9090",
-                to: emailextrecipients([
-                    [$class: 'CulpritsRecipientProvider'],
-                    [$class: 'RequesterRecipientProvider']
-                ]) + ", hiraahmadcui@gmail.com",
-                from: "hiraahmadcui@gmail.com"
-            )
-        }
-        failure {
-            emailext (
-                subject: "Tests FAILED: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
-                body: "The automated tests for your push FAILED. Check Jenkins for details.",
-                to: emailextrecipients([
-                    [$class: 'CulpritsRecipientProvider'],
-                    [$class: 'RequesterRecipientProvider']
-                ]) + ", hiraahmadcui@gmail.com",
-                from: "hiraahmadcui@gmail.com"
-            )
         }
     }
 }
